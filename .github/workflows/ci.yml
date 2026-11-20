@@ -1,6 +1,6 @@
 # Build and test on every pull request against main and on every push to main.
-# The job names are the required status checks of the main branch ruleset:
-# rename a job only together with the ruleset.
+# The job names, detect included, are the required status checks of the main branch
+# ruleset: rename a job only together with the ruleset.
 
 name: CI
 
@@ -16,7 +16,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Called through workflow_call, github.* is the caller's context: github.workflow keeps
+  # the group apart from CI's own runs for the same branch.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -109,6 +111,7 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
           restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet tool restore # keeps this job's NuGet cache the same as backend's
       - run: mkdir -p CiviCrmCsvImporter/ClientApp/node_modules
       - name: Test (UTC, invariant culture)
         run: dotnet test --solution CiviCrmCsvImporter.sln

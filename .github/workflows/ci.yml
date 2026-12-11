@@ -1,0 +1,157 @@
+# Build and test on every pull request against main and on every push to main.
+# The job names, detect included, are the required status checks of the main branch
+# ruleset: rename a job only together with the ruleset.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Called through workflow_call, github.* is the caller's context: github.workflow keeps
+  # the group apart from CI's own runs for the same branch.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '26'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  # Until the code is in the repository, the other jobs skip. A skipped job
+  # counts as passed for a required check, so a pull request without code stays
+  # mergeable. Remove this job, its needs and its if conditions once the code is here.
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has-code: ${{ steps.check.outputs.has-code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        run: |
+          if [ -f CiviCrmCsvImporter.sln ]; then has_code=true; else has_code=false; fi
+          echo "has-code=$has_code" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: detect
+    if: needs.detect.outputs.has-code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GitVersion needs the history back to the last tag.
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      # The Debug build runs npm install when ClientApp/node_modules is missing.
+      # The backend tests need no SPA packages, so an empty folder skips it.
+      - run: mkdir -p CiviCrmCsvImporter/ClientApp/node_modules
+      - run: dotnet build CiviCrmCsvImporter.sln
+      # The tests without a local CiviCRM (Category=CiviCrm) skip themselves.
+      - name: Test with coverage (Europe/Berlin, de-DE)
+        run: ./scripts/test-coverage.sh --no-build
+        env:
+          TZ: Europe/Berlin
+          LANG: de_DE.UTF-8
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('TestResults/coverage/report/Summary.txt') != '' }}
+        run: |
+          {
+            echo '### Backend coverage'
+            echo '```'
+            # Totals and one line per assembly, as scripts/test-coverage.sh prints them.
+            awk 'NR == 1 || /^  (Line coverage|Covered lines|Coverable lines|Branch coverage):/ || (NF && !/^ /)' \
+              TestResults/coverage/report/Summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-coverage
+          path: TestResults/coverage/report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # docs/testing.html asks for the backend tests under two time zones and cultures.
+  backend-utc:
+    needs: detect
+    if: needs.detect.outputs.has-code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GitVersion needs the history back to the last tag.
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet tool restore # keeps this job's NuGet cache the same as backend's
+      - run: mkdir -p CiviCrmCsvImporter/ClientApp/node_modules
+      - name: Test (UTC, invariant culture)
+        run: dotnet test --solution CiviCrmCsvImporter.sln
+        env:
+          TZ: UTC
+          LANG: C
+
+  frontend:
+    needs: detect
+    if: needs.detect.outputs.has-code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: CiviCrmCsvImporter/ClientApp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: CiviCrmCsvImporter/ClientApp/package-lock.json
+      # ngx-toastr declares an older Angular as its peer.
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+      # Fails below the coverageThresholds in angular.json.
+      - run: npm run test:coverage
+
+  docs:
+    needs: detect
+    if: needs.detect.outputs.has-code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node docs/tools/check-docs.mjs

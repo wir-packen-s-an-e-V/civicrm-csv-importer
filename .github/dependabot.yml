@@ -1,0 +1,112 @@
+# Weekly version updates for the backend (NuGet), the SPA (npm), the workflows
+# and the Docker image. Minor and patch updates of an ecosystem share one pull
+# request; each major update gets its own.
+
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    # The root holds the solution, Directory.Build.props and .config/dotnet-tools.json.
+    # The GLS converter tool is not part of the solution, so it needs its own entry.
+    directories:
+      - /
+      - /Tools/GlsCsvJsonConverter
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      # The test packages move together, majors included.
+      test-stack:
+        patterns:
+          - xunit*
+          - AwesomeAssertions*
+          - Moq*
+          - coverlet*
+          - MartinCostello.Logging.XUnit*
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        # Without these, Dependabot also takes the test packages into this group.
+        exclude-patterns:
+          - xunit*
+          - AwesomeAssertions*
+          - Moq*
+          - coverlet*
+          - MartinCostello.Logging.XUnit*
+
+  - package-ecosystem: npm
+    # Needs .npmrc with legacy-peer-deps=true beside package.json:
+    # ngx-toastr declares an older Angular as its peer.
+    directory: /CiviCrmCsvImporter/ClientApp
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns:
+          - "@angular/*"
+          - "@angular-devkit/*"
+          - "@schematics/angular"
+      # vitest and its coverage plugin must share one version.
+      vitest:
+        patterns:
+          - vitest
+          - "@vitest/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - "@angular/*"
+          - "@angular-devkit/*"
+          - "@schematics/angular"
+          - vitest
+          - "@vitest/*"
+    ignore:
+      # An Angular major needs `ng update` and its migrations, run by a person.
+      - dependency-name: "@angular/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@angular-devkit/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@schematics/angular"
+        update-types:
+          - version-update:semver-major
+      # Angular supports a narrow TypeScript range; `ng update` moves it.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+
+  - package-ecosystem: github-actions
+    # Keeps the pinned commit SHAs and their version comments current.
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

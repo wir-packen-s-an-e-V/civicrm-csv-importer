@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in the importer does not work as the documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Use invented data only: no real names, IBANs, email addresses or amounts of donors, no API keys or site keys.
+        Report a security vulnerability by email as SECURITY.md describes, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what the app showed or did, and any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest steps that show the problem. For an import, attach a shortened export with invented data.
+      placeholder: |
+        1. Open the bank import and upload the attached file
+        2. Confirm the donor of the first payment
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: >-
+        The app's About dialog shows it after login (menu at the top right). The login response
+        holds it as `semver`, and the log names it in its first line ("running in Version ...").
+      placeholder: 2.0.3
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - PayPal import
+        - Bank import (CSV)
+        - Bank import (camt.052)
+        - Contact search or contributions
+        - Login
+        - CSV mappings
+        - Transaction logs
+        - Installation or configuration
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: civicrm-version
+    attributes:
+      label: CiviCRM version
+      description: If you know it.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: The lines of the server log around the error. Remove personal data first.
+      render: text
+  - type: checkboxes
+    id: no-personal-data
+    attributes:
+      label: Personal data
+      options:
+        - label: This report and its attachments contain no real personal data and no keys.
+          required: true

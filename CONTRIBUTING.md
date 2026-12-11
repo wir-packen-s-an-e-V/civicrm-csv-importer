@@ -22,8 +22,7 @@ You need:
 Install the SPA packages once:
 
 ```sh
-cd CiviCrmCsvImporter/ClientApp
-npm ci --legacy-peer-deps
+(cd CiviCrmCsvImporter/ClientApp && npm ci --legacy-peer-deps)
 ```
 
 `--legacy-peer-deps` is required: one package still declares an older Angular as its peer.
@@ -54,12 +53,10 @@ dotnet build CiviCrmCsvImporter.sln
 The tests:
 
 ```sh
-# backend, under two time zones and cultures, as the CI runs them
+# backend, under two time zones and cultures, as the CI runs them;
+# the second run measures the coverage and fails below the minimum
 TZ=UTC LANG=C dotnet test --solution CiviCrmCsvImporter.sln
-TZ=Europe/Berlin LANG=de_DE.UTF-8 dotnet test --solution CiviCrmCsvImporter.sln
-
-# backend coverage, fails below the minimum
-./scripts/test-coverage.sh
+TZ=Europe/Berlin LANG=de_DE.UTF-8 ./scripts/test-coverage.sh
 
 # SPA, once with coverage, fails below the minimum
 (cd CiviCrmCsvImporter/ClientApp && npm run test:coverage)
@@ -72,8 +69,8 @@ Plain `npm test` starts watch mode and does not exit. The tests against the loca
 - **One topic per pull request.** Keep refactorings apart from fixes and features.
 - **English** for code, comments, commit messages, the pull request and the docs.
 - **The title becomes the commit.** A maintainer squash-merges every pull request into one commit on `main`. Its subject is the pull request title, its body the description. Write the title in the imperative, for example "Skip empty rows in the PayPal import".
-- **The CI must be green.** It builds the solution and runs the backend tests in both time zones, the SPA build and tests with their minimum coverage, and the docs check.
-- **Pull requests from forks** run the CI only after a maintainer has looked at the change and approved the run. Expect a short wait on your first push.
+- **The CI must be green.** It builds the solution, runs the backend tests in both time zones and the SPA tests, checks the minimum coverage of backend and SPA, builds the SPA and checks the docs.
+- **Pull requests from forks** run the CI only after a maintainer has looked at the change and approved the run, again after each push.
 - **Invented data only.** Use `example.org` addresses and invented names, IBANs and amounts in code, tests, docs, screenshots and commits. Never include real donor data, API keys, site keys, passwords or a production `appsettings.*.json`.
 - **Update the docs.** A change that alters documented behaviour updates the page that owns it in the same pull request. [`docs/WRITING.md`](docs/WRITING.md) holds the rules for the pages.
 - **Follow the code style** of the file you change. [`docs/conventions.html`](docs/conventions.html) lists line endings, encodings and formatters per file type. Keep a file's format, so the diff shows only your change.

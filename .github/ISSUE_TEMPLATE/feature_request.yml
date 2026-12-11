@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Describe the problem first, the solution second. A maintainer answers before anyone starts to build it.
+        Describe the problem first, the solution second. Wait for a maintainer's answer before you start to build it.
   - type: textarea
     id: problem
     attributes:

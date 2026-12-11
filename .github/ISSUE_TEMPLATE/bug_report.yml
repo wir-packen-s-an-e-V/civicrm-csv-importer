@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thank you for the report. Use invented data only: no real names, IBANs, email addresses or amounts of donors, no API keys or site keys.
-        Report a security vulnerability by email as SECURITY.md describes, not here.
+        Report a security vulnerability by email as the [security policy](https://github.com/wir-packen-s-an-e-V/civicrm-csv-importer/security/policy) describes, not here.
   - type: textarea
     id: what-happened
     attributes:

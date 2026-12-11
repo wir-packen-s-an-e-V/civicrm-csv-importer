@@ -16,7 +16,7 @@ Send an email to info@mail.wir-packens-an.info with:
 
 Use invented data in your report. Never send real donor data, API keys or site keys.
 
-A maintainer confirms your report, agrees on a fix and a release date with you, and credits you in the release notes unless you prefer to stay anonymous. Please keep the vulnerability private until the fixed release is out.
+Volunteers maintain this project. A maintainer replies as soon as they can and keeps you informed about the fix. Please keep the vulnerability private until the fixed release is out. On request, the release names you.
 
 ## Scope
 

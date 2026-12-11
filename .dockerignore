@@ -1,0 +1,21 @@
+# .git stays in the context: GitVersion needs the history for the version.
+
+# Build output and installed packages
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+**/TestResults/
+publish/
+
+# Not needed for the image
+dev/
+docs/
+libs/tests/
+.github/
+
+# Settings come from environment variables, never from a file in the image
+**/appsettings.*.json
+**/*.user
+**/.env

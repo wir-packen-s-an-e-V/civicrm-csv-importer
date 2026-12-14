@@ -1,8 +1,19 @@
-# Weekly version updates for the backend (NuGet), the SPA (npm), the workflows
-# and the Docker image. Minor and patch updates of an ecosystem share one pull
-# request; each major update gets its own.
+# Monthly version updates, bundled into few pull requests: one for the .NET
+# packages, one for the SPA's npm packages, one for the workflows and the Docker
+# image. A major NuGet or npm update comes on its own pull request; the CI pull
+# request takes majors too, since a multi-ecosystem group cannot split them out.
+# Security updates do not wait for this schedule: Dependabot opens them as soon
+# as an alert appears. An open bundle pull request keeps that ecosystem's majors
+# back at the next run, so merge or close it before the first of the month.
 
 version: 2
+
+multi-ecosystem-groups:
+  # GitHub Actions and the Docker base images share one pull request.
+  ci:
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
 
 updates:
   - package-ecosystem: nuget
@@ -12,12 +23,11 @@ updates:
       - /
       - /Tools/GlsCsvJsonConverter
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     groups:
-      # The test packages move together, majors included.
+      # A major of the test stack updates its packages together.
       test-stack:
         patterns:
           - xunit*
@@ -25,17 +35,12 @@ updates:
           - Moq*
           - coverlet*
           - MartinCostello.Logging.XUnit*
-      minor-and-patch:
+        update-types:
+          - major
+      dotnet:
         update-types:
           - minor
           - patch
-        # Without these, Dependabot also takes the test packages into this group.
-        exclude-patterns:
-          - xunit*
-          - AwesomeAssertions*
-          - Moq*
-          - coverlet*
-          - MartinCostello.Logging.XUnit*
     ignore:
       # These packages follow the .NET major. Moving to the next .NET also changes the
       # SDK, the target framework and the Docker images, so a person does it by hand.
@@ -64,31 +69,21 @@ updates:
     # ngx-toastr declares an older Angular as its peer.
     directory: /CiviCrmCsvImporter/ClientApp
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     groups:
-      angular:
-        patterns:
-          - "@angular/*"
-          - "@angular-devkit/*"
-          - "@schematics/angular"
       # vitest and its coverage plugin must share one version.
       vitest:
         patterns:
           - vitest
           - "@vitest/*"
-      minor-and-patch:
+        update-types:
+          - major
+      npm:
         update-types:
           - minor
           - patch
-        exclude-patterns:
-          - "@angular/*"
-          - "@angular-devkit/*"
-          - "@schematics/angular"
-          - vitest
-          - "@vitest/*"
     ignore:
       # An Angular major needs `ng update` and its migrations, run by a person.
       - dependency-name: "@angular/*"
@@ -113,29 +108,15 @@ updates:
   - package-ecosystem: github-actions
     # Keeps the pinned commit SHAs and their version comments current.
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      timezone: Europe/Berlin
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - minor
-          - patch
+    multi-ecosystem-group: ci
+    patterns:
+      - "*"
 
   - package-ecosystem: docker
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      timezone: Europe/Berlin
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - minor
-          - patch
+    multi-ecosystem-group: ci
+    patterns:
+      - "*"
     ignore:
       # The .NET images follow the .NET major, see the NuGet entry.
       - dependency-name: dotnet/*

@@ -1,0 +1,172 @@
+# Release on a version tag such as 1.2.3 (no "v", as GitVersion reads the tags).
+# The tests run first. Then the image goes to ghcr.io and a GitHub release gets the Linux
+# package with its SHA-256 checksum.
+
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '26'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  # No release without green tests.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # Self-contained Linux build as docs/deployment.html describes it.
+  package:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GitVersion needs the history back to the last tag.
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # The log and the login response show GitVersion's FullSemVer. On a release tag
+      # it must be the tag itself, or the release would ship under another number.
+      # A tag on a commit of another branch gets that branch's label (0.1.0-beta.1, say).
+      - name: Check that GitVersion gives the tag's version
+        run: |
+          dotnet restore CiviCrmCsvImporter/CiviCrmCsvImporter.csproj
+          built=$(dotnet msbuild CiviCrmCsvImporter/CiviCrmCsvImporter.csproj -nologo \
+            -t:GetVersion -getProperty:GitVersion_FullSemVer)
+          if [ "$built" != "$VERSION" ]; then
+            echo "::error::GitVersion gives '$built' for tag '$VERSION'. Tag a commit on main."
+            exit 1
+          fi
+      # ngx-toastr declares an older Angular as its peer.
+      - run: npm ci --legacy-peer-deps --prefix CiviCrmCsvImporter/ClientApp
+      - name: Publish
+        run: |
+          dotnet publish CiviCrmCsvImporter/CiviCrmCsvImporter.csproj \
+            -c Release -r linux-x64 --self-contained -o "publish/$PACKAGE"
+        env:
+          PACKAGE: civicrm-csv-importer-${{ github.ref_name }}-linux-x64
+      # Same as the Dockerfile: the backend serves the SPA, so an empty apibase sends every
+      # call to the server's own origin. The checked-in index.html points at a test server.
+      # Settings come from the server, never from a file in the package.
+      - name: Prepare the package
+        working-directory: publish
+        run: |
+          package="civicrm-csv-importer-$VERSION-linux-x64"
+          spa="$package/ClientApp/dist/civiimporter/browser"
+          sed -i -E 's/("apibase"[[:space:]]*:[[:space:]]*)"[^"]*"/\1""/' \
+            "$spa/index.html" "$spa/assets/app.config.json"
+          grep -q '"apibase": ""' "$spa/index.html"
+          grep -q '"apibase": ""' "$spa/assets/app.config.json"
+          find "$package" -maxdepth 1 -name 'appsettings.*.json' -delete
+          tar -czf "$package.tar.gz" "$package"
+          sha256sum "$package.tar.gz" > "$package.tar.gz.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-package
+          path: publish/*.tar.gz*
+          retention-days: 1
+          if-no-files-found: error
+
+  image:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      # For the attestation, which runs only in a public repository.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      # The build context holds .git: GitVersion runs inside the image build. Without
+      # persisted credentials, .git/config carries no token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # ghcr.io takes lower case only; the organisation name has a capital V.
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      # Tags 1.2.3, 1.2 and latest. The labels point the package at this repository.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      # No build cache: a cache saved on a tag serves only that tag, and main builds no image.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: . # the default Git context is a shallow clone without .git
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      # Private repositories get attestations only with Enterprise Cloud.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  # Immutable releases take no assets once published: create a draft, attach, then publish.
+  release:
+    needs: [package, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-package
+          path: dist
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Create the release
+        run: |
+          # A draft left by a failed run is replaced; a published release stays as it is.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --verify-tag --generate-notes --title "$TAG"
+          gh release upload "$TAG" dist/*
+          gh release edit "$TAG" --draft=false

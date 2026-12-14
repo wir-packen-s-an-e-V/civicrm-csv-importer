@@ -1,0 +1,124 @@
+# Monthly version updates, bundled into few pull requests: one for the .NET
+# packages, one for the SPA's npm packages, one for the workflows and the Docker
+# image. A major NuGet or npm update comes on its own pull request; the CI pull
+# request takes majors too, since a multi-ecosystem group cannot split them out.
+# Security updates do not wait for this schedule: Dependabot opens them as soon
+# as an alert appears. An open bundle pull request keeps that ecosystem's majors
+# back at the next run, so merge or close it before the first of the month.
+
+version: 2
+
+multi-ecosystem-groups:
+  # GitHub Actions and the Docker base images share one pull request.
+  workflows-and-docker:
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
+
+updates:
+  - package-ecosystem: nuget
+    # The root holds the solution, Directory.Build.props and .config/dotnet-tools.json.
+    # The GLS converter tool is not part of the solution, so it needs its own entry.
+    directories:
+      - /
+      - /Tools/GlsCsvJsonConverter
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      # A major of the test stack updates its packages together.
+      test-stack:
+        patterns:
+          - xunit*
+          - AwesomeAssertions*
+          - Moq*
+          - coverlet*
+          - MartinCostello.Logging.XUnit*
+        update-types:
+          - major
+      dotnet:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # These packages follow the .NET major. Moving to the next .NET also changes the
+      # SDK, the target framework and the Docker images, so a person does it by hand.
+      - dependency-name: Microsoft.Extensions.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types:
+          - version-update:semver-major
+      # Versioned after the Microsoft.Extensions major they build on.
+      - dependency-name: Serilog.AspNetCore
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Serilog.Settings.Configuration
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Asp.Versioning.*
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: npm
+    # Needs .npmrc with legacy-peer-deps=true beside package.json:
+    # ngx-toastr declares an older Angular as its peer.
+    directory: /CiviCrmCsvImporter/ClientApp
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      # vitest and its coverage plugin must share one version.
+      vitest:
+        patterns:
+          - vitest
+          - "@vitest/*"
+        update-types:
+          - major
+      npm:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # An Angular major needs `ng update` and its migrations, run by a person.
+      - dependency-name: "@angular/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@angular-devkit/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@schematics/angular"
+        update-types:
+          - version-update:semver-major
+      # Angular supports a narrow TypeScript range; `ng update` moves it.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      # The SignalR client follows the .NET major of the server.
+      - dependency-name: "@microsoft/signalr"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    # Keeps the pinned commit SHAs and their version comments current.
+    directory: /
+    multi-ecosystem-group: workflows-and-docker
+    patterns:
+      - "*"
+
+  - package-ecosystem: docker
+    directory: /
+    multi-ecosystem-group: workflows-and-docker
+    patterns:
+      - "*"
+    ignore:
+      # The .NET images follow the .NET major, see the NuGet entry.
+      - dependency-name: dotnet/*
+        update-types:
+          - version-update:semver-major

@@ -36,6 +36,28 @@ updates:
           - Moq*
           - coverlet*
           - MartinCostello.Logging.XUnit*
+    ignore:
+      # These packages follow the .NET major. Moving to the next .NET also changes the
+      # SDK, the target framework and the Docker images, so a person does it by hand.
+      - dependency-name: Microsoft.Extensions.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types:
+          - version-update:semver-major
+      # Versioned after the Microsoft.Extensions major they build on.
+      - dependency-name: Serilog.AspNetCore
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Serilog.Settings.Configuration
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Asp.Versioning.*
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     # Needs .npmrc with legacy-peer-deps=true beside package.json:
@@ -83,6 +105,10 @@ updates:
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
+      # The SignalR client follows the .NET major of the server.
+      - dependency-name: "@microsoft/signalr"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     # Keeps the pinned commit SHAs and their version comments current.
@@ -110,3 +136,8 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # The .NET images follow the .NET major, see the NuGet entry.
+      - dependency-name: dotnet/*
+        update-types:
+          - version-update:semver-major

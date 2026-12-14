@@ -13,7 +13,7 @@ FROM --platform=$BUILDPLATFORM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667
 
 # The build stage runs on the build machine's platform. The publish output is
 # framework-dependent and portable, so one build serves every target platform.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:90e7fd8e883c907d946b623372587fbca8c4f89e10823881f38409610c907fde AS build
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
@@ -42,7 +42,7 @@ RUN spa=/app/ClientApp/dist/civiimporter/browser \
     && grep -q '"apibase": ""' "$spa/assets/app.config.json"
 
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:db6fcdd710c211641d62440426fc18c60a374901a3d50a9861efb033d09dfd5c AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/wir-packen-s-an-e-V/civicrm-csv-importer" \
       org.opencontainers.image.description="Imports PayPal and bank donations (CSV, camt.052) into CiviCRM" \

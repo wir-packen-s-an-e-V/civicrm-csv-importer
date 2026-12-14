@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new feature or a change to an existing one.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first, the solution second. Wait for a maintainer's answer before you start to build it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you want to do and what stops you today. Who runs into it, and how often?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How the app could solve it, from the user's point of view.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Workarounds you use today, or other ways to solve it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to build this myself, after a maintainer agrees.

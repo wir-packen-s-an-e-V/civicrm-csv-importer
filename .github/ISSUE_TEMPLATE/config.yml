@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing guide and documentation
+    url: https://github.com/wir-packen-s-an-e-V/civicrm-csv-importer/blob/main/CONTRIBUTING.md
+    about: How to build and run the importer, and where its documentation lives.
+  - name: Report a security vulnerability
+    url: https://github.com/wir-packen-s-an-e-V/civicrm-csv-importer/security/policy
+    about: Report it privately as the security policy describes, never as a public issue.

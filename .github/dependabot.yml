@@ -10,7 +10,7 @@ version: 2
 
 multi-ecosystem-groups:
   # GitHub Actions and the Docker base images share one pull request.
-  ci:
+  workflows-and-docker:
     schedule:
       interval: monthly
       timezone: Europe/Berlin
@@ -108,13 +108,13 @@ updates:
   - package-ecosystem: github-actions
     # Keeps the pinned commit SHAs and their version comments current.
     directory: /
-    multi-ecosystem-group: ci
+    multi-ecosystem-group: workflows-and-docker
     patterns:
       - "*"
 
   - package-ecosystem: docker
     directory: /
-    multi-ecosystem-group: ci
+    multi-ecosystem-group: workflows-and-docker
     patterns:
       - "*"
     ignore:

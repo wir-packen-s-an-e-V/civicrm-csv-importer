@@ -6,9 +6,12 @@ Only the latest release gets security fixes. A fix comes as a new release, never
 
 ## Reporting a vulnerability
 
-Do not open a public issue for a vulnerability.
+Do not open a public issue for a vulnerability. Report it privately in one of two ways:
 
-Send an email to info@mail.wir-packens-an.info with:
+- On GitHub: open the [Security tab](https://github.com/wir-packen-s-an-e-V/civicrm-csv-importer/security) and click **Report a vulnerability**. The report stays private, and you follow the fix there.
+- By email to info@mail.wir-packens-an.info.
+
+Either way, include:
 
 - the version you use (shown in the app's About dialog after login, and in the first line of the log),
 - what an attacker can do and under which conditions,
